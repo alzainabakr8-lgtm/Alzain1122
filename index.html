@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مطعم النيلين – قائمة الطعام والطلبات</title>
+<meta name="claude:search" content="تطبيق مطعم سوداني بالعربية: قائمة وجبات سودانية مع بحث وتصفية، سلة طلبات، وتبديل العملة بين الدولار والجنيه السوداني والريال السعودي. تحتوي على لوحة إدارة لمتابعة الطلبيات وإضافة أصناف جديدة. تصميم بألوان النيل والذهب.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="logo">🍲 مطعم النيلين</div>
+  <div class="cur" role="group" aria-label="العملة" id="cur"></div>
+  <button class="pill" id="adminBtn">⚙️ لوحة الإدارة</button>
+  <button class="pill" id="cartBtn">🛒 السلة<span class="badge" id="cnt">0</span></button>
+</div></header>
+
+<section class="hero"><div class="wrap">
+  <div class="txt"><h1>أصالة المائدة السودانية</h1><p>من العصيدة بملاح ويكة إلى الفول المدمس والشية، اطلب وجبتك بعملتك المفضلة.</p></div>
+  <div class="bowl" aria-hidden="true"><i></i><i></i><i></i>🍲</div>
+</div></section>
+
+<main class="wrap">
+  <form class="search" id="sf" role="search">
+    <input id="q" type="search" placeholder="ابحث عن وجبة… مثال: ملاح، فول، عصير" aria-label="ابحث عن وجبة">
+    <button class="btn" type="submit">🔍 بحث</button>
+  </form>
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="shade" id="shade"></div>
+
+<aside class="drawer" id="cart" aria-label="السلة">
+  <div class="head"><h2>سلة الطلب</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <div id="lines" style="flex:1;overflow:auto"></div>
+  <div class="row" style="font-size:1.15rem"><b>الإجمالي</b><b class="price" id="tot">0</b></div>
+  <label>الاسم<input class="f" id="cn" autocomplete="name"></label>
+  <label>رقم الهاتف<input class="f" id="cp" inputmode="tel" autocomplete="tel"></label>
+  <button class="btn gold" id="send">إرسال الطلب</button>
+</aside>
+
+<section class="modal" id="admin" aria-label="لوحة الإدارة">
+  <div class="head"><h2>لوحة الإدارة</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <div class="tabs">
+    <button class="btn ghost tab" data-tab="orders" aria-pressed="true">الطلبيات</button>
+    <button class="btn ghost tab" data-tab="add" aria-pressed="false">إضافة صنف</button>
+  </div>
+  <div id="pOrders"></div>
+  <div id="pAdd" hidden>
+    <div class="grid2">
+      <label>اسم الصنف<input class="f" id="an"></label>
+      <label>التصنيف<select class="f" id="ac"></select></label>
+      <label>السعر بالدولار<input class="f" id="ap" type="number" min="0" step="0.1"></label>
+      <label>رمز تعبيري (إيموجي)<input class="f" id="ae" maxlength="4" value="🍽️"></label>
+    </div>
+    <label>الوصف<textarea class="f" id="ad" rows="2"></textarea></label>
+    <button class="btn" id="addBtn">حفظ الصنف</button>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const RATE={USD:1,SDG:600,SAR:3.75};          // سعر الصرف مقابل الدولار – عدّله حسب السوق
+const CUR_NAME={USD:'دولار $',SDG:'جنيه سوداني',SAR:'ريال سعودي'};
+const CATS=['وجبات رئيسية','إفطار','مشويات','مشروبات','حلويات'];
+let meals=[
+ {id:1,n:'عصيدة بملاح ويكة',c:'وجبات رئيسية',p:4.5,e:'🥣',d:'عصيدة دخن مع ملاح ويكة وسمن بلدي.'},
+ {id:2,n:'كسرة بملاح روب',c:'وجبات رئيسية',p:4,e:'🫓',d:'كسرة رقيقة مع ملاح الروب الحار.'},
+ {id:3,n:'مديدة حلبة',c:'وجبات رئيسية',p:3.5,e:'🍯',d:'مديدة الحلبة التقليدية بالسمن.'},
+ {id:4,n:'فول مدمس بالجبنة',c:'إفطار',p:2.5,e:'🫘',d:'فول مدمس بزيت السمسم والجبنة.'},
+ {id:5,n:'طعمية سودانية',c:'إفطار',p:2,e:'🧆',d:'طعمية مقرمشة مع السلطة.'},
+ {id:6,n:'بيض بالدكوة',c:'إفطار',p:2.8,e:'🍳',d:'بيض مقلي بصلصة الدكوة (الفول السوداني).'},
+ {id:7,n:'شية ضأن',c:'مشويات',p:9,e:'🍖',d:'لحم ضأن مشوي على الفحم بالشطة والدكوة.'},
+ {id:8,n:'تقلية لحم',c:'مشويات',p:7,e:'🥘',d:'لحم مقلي مع البصل وصلصة الطماطم.'},
+ {id:9,n:'كركدي بارد',c:'مشروبات',p:1.2,e:'🍹',d:'مشروب الكركدي المثلج بالنعناع.'},
+ {id:10,n:'حلو مر',c:'مشروبات',p:1.5,e:'🥤',d:'مشروب الذرة التقليدي في رمضان.'},
+ {id:11,n:'قهوة جبنة',c:'مشروبات',p:1.8,e:'☕',d:'قهوة سودانية بالزنجبيل ومعها جبنة.'},
+ {id:12,n:'لقيمات بالعسل',c:'حلويات',p:2.2,e:'🍩',d:'كرات مقرمشة مغموسة في الشيرة.'},
+ {id:13,n:'زلابية',c:'حلويات',p:2,e:'🌀',d:'زلابية ذهبية محلاة بالقطر.'}
+];
+let orders=[],cart={},cur='SDG',q='',cat='الكل',nextId=14,nextOrder=1001;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=usd=>{const v=usd*RATE[cur];return (cur==='USD'?v.toFixed(2):Math.round(v*100)/100).toLocaleString('ar-EG',{maximumFractionDigits:2})+' '+({USD:'$',SDG:'ج.س',SAR:'ر.س'})[cur]};
+try{const s=JSON.parse(localStorage.getItem('nile-data')||'null');if(s){meals=s.meals||meals;orders=s.orders||orders;nextId=s.nextId||nextId;nextOrder=s.nextOrder||nextOrder;cur=s.cur||cur}}catch(e){}
+const save=()=>{try{localStorage.setItem('nile-data',JSON.stringify({meals,orders,nextId,nextOrder,cur}))}catch(e){}};
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
+
+function drawCur(){$('#cur').innerHTML=Object.keys(RATE).map(k=>`<button data-cur="${k}" aria-pressed="${k===cur}">${CUR_NAME[k]}</button>`).join('')}
+function drawChips(){$('#chips').innerHTML=['الكل',...CATS].map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${c===cat}">${esc(c)}</button>`).join('');$('#ac').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('')}
+function drawMeals(){
+  const t=q.trim();
+  const list=meals.filter(m=>(cat==='الكل'||m.c===cat)&&(!t||(m.n+m.d+m.c).includes(t)));
+  $('#grid').innerHTML=list.length?list.map((m,i)=>`<article class="meal" style="animation-delay:${Math.min(i,10)*50}ms"><div class="emo">${esc(m.e)}</div><h3>${esc(m.n)}</h3><p>${esc(m.d)}</p><div class="row"><span class="price">${money(m.p)}</span><button class="btn" data-add="${m.id}">أضف</button></div></article>`).join(''):'<div class="empty">لا توجد وجبة بهذا الاسم. جرّب كلمة أخرى أو اختر «الكل».</div>';
+}
+const total=()=>Object.entries(cart).reduce((s,[id,n])=>s+(meals.find(m=>m.id==id)?.p||0)*n,0);
+function drawCart(){
+  const ids=Object.keys(cart);
+  $('#cnt').textContent=ids.reduce((s,i)=>s+cart[i],0);
+  $('#lines').innerHTML=ids.length?ids.map(id=>{const m=meals.find(x=>x.id==id);return `<div class="line"><span>${esc(m.e)}</span><b>${esc(m.n)}<br><small>${money(m.p)}</small></b><div class="qty"><button data-q="${id}" data-d="-1" aria-label="إنقاص">−</button><span>${cart[id]}</span><button data-q="${id}" data-d="1" aria-label="زيادة">+</button></div></div>`}).join(''):'<p style="color:var(--mut)">السلة فارغة. أضف وجبة من القائمة.</p>';
+  $('#tot').textContent=money(total());
+}
+function drawOrders(){
+  const S=['جديد','قيد التحضير','تم التسليم'];
+  $('#pOrders').innerHTML=orders.length?orders.map(o=>`<div class="order"><div class="row"><b>طلب #${o.id} – ${esc(o.name)}</b><span class="st s${o.s}">${S[o.s]}</span></div><div style="color:var(--mut);font-size:.9rem">${esc(o.phone)} · ${esc(o.time)}</div><div>${o.items.map(i=>esc(i.e+' '+i.n)+' ×'+i.q).join('، ')}</div><div class="row"><b class="price">${money(o.total)}</b>${o.s<2?`<button class="btn" data-next="${o.id}">${o.s?'تم التسليم':'بدء التحضير'}</button>`:''}</div></div>`).join(''):'<p style="color:var(--mut)">لا توجد طلبيات بعد. ستظهر هنا فور وصولها.</p>';
+}
+function open(el){el.classList.add('on');$('#shade').classList.add('on')}
+function closeAll(){document.querySelectorAll('.on').forEach(e=>{if(e.id!=='toast')e.classList.remove('on')})}
+function refresh(){drawCur();drawMeals();drawCart();drawOrders()}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t){if(e.target.id==='shade')closeAll();return}
+  if(t.dataset.cur){cur=t.dataset.cur;save();refresh()}
+  else if(t.dataset.cat){cat=t.dataset.cat;drawChips();drawMeals()}
+  else if(t.dataset.add){const id=t.dataset.add;cart[id]=(cart[id]||0)+1;drawCart();const b=$('#cartBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');toast('تمت الإضافة إلى السلة')}
+  else if(t.dataset.q){const id=t.dataset.q;cart[id]+=+t.dataset.d;if(cart[id]<=0)delete cart[id];drawCart()}
+  else if(t.dataset.next){const o=orders.find(x=>x.id==t.dataset.next);o.s++;save();drawOrders()}
+  else if(t.dataset.tab){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',b===t));$('#pOrders').hidden=t.dataset.tab!=='orders';$('#pAdd').hidden=t.dataset.tab!=='add'}
+  else if('close' in t.dataset)closeAll();
+});
+$('#sf').addEventListener('submit',e=>{e.preventDefault();q=$('#q').value;drawMeals();$('#grid').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#q').addEventListener('input',e=>{q=e.target.value;drawMeals()});
+$('#cartBtn').onclick=()=>open($('#cart'));
+$('#adminBtn').onclick=()=>{drawOrders();open($('#admin'))};
+$('#send').onclick=()=>{
+  if(!Object.keys(cart).length)return toast('أضف وجبة واحدة على الأقل');
+  const name=$('#cn').value.trim(),phone=$('#cp').value.trim();
+  if(!name||!phone)return toast('أدخل الاسم ورقم الهاتف');
+  orders.unshift({id:nextOrder++,name,phone,s:0,total:total(),time:new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),
+    items:Object.entries(cart).map(([id,n])=>{const m=meals.find(x=>x.id==id);return {n:m.n,e:m.e,q:n}})});
+  cart={};$('#cn').value=$('#cp').value='';save();closeAll();refresh();toast('تم إرسال طلبك بنجاح');
+};
+$('#addBtn').onclick=()=>{
+  const n=$('#an').value.trim(),p=parseFloat($('#ap').value);
+  if(!n||!(p>=0))return toast('أدخل اسم الصنف وسعره بالدولار');
+  meals.unshift({id:nextId++,n,c:$('#ac').value,p,e:$('#ae').value||'🍽️',d:$('#ad').value.trim()||'صنف جديد من مطبخنا.'});
+  $('#an').value=$('#ap').value=$('#ad').value='';save();drawMeals();toast('تمت إضافة الصنف إلى القائمة');
+};
+addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+drawChips();refresh();
+</script>
+</body>
+</html>
